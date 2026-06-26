@@ -1,0 +1,60 @@
+=== GUIA RÁPIDO: Migração Alpine → Guix System (nonguix) ===
+
+ARQUIVOS GERADOS:
+  channels.scm     → /mnt/etc/channels.scm
+  config.scm       → /mnt/etc/config.scm
+  home-config.scm  → usado após instalação (guix home)
+
+PROCEDIMENTO:
+1. Baixe a ISO do nonguix em:
+   https://gitlab.com/nonguix/nonguix/-/releases
+   Grave com: sudo dd if=nonguix.iso of=/dev/sdX bs=4M status=progress
+
+2. Boot pela ISO, execute o instalador gráfico.
+   NO PARTICIONADOR, ESCOLHA "Manual":
+   - nvme0n1p1 (FAT512M) → /boot/efi  [NÃO formatar]
+   - nvme0n1p2 (swap 4G)  → swap      [NÃO formatar]
+   - nvme0n1p3 (ext4)     → /         [formatar ext4]
+   - sda1 (LUKS)          → ignore (deixe como está)
+
+3. Após o instalador terminar, ANTES de reiniciar:
+   # Monta partições (ignora se já montadas pelo instalador)
+   mount /dev/nvme0n1p3 /mnt 2>/dev/null || true
+   mount /dev/nvme0n1p1 /mnt/boot/efi 2>/dev/null || true
+   cp /caminho/channels.scm /mnt/etc/
+   cp /caminho/config.scm /mnt/etc/
+   guix time-machine -C /mnt/etc/channels.scm -- \
+     system init /mnt/etc/config.scm /mnt
+
+4. Configure o fish para iniciar o Sway automaticamente:
+   (já incluso no home-config.scm se usar guix home)
+
+5. (Opcional) Pré-compile o home environment (agiliza pós-reboot):
+   cp /caminho/home-config.scm /mnt/etc/
+   guix time-machine -C /mnt/etc/channels.scm -- \
+     home build /mnt/etc/home-config.scm
+
+6. Copie scripts auxiliares (brightness, lid, toggle-ssd):
+   cp -r ~/.config/sway/scripts /mnt/home/ka/.config/sway/ 2>/dev/null || true
+   cp -r ~/.config/waybar/scripts /mnt/home/ka/.config/waybar/ 2>/dev/null || true
+   cp ~/.config/waybar/style.css /mnt/home/ka/.config/waybar/ 2>/dev/null || true
+
+7. Reinicie: reboot
+
+PÓS-INSTALAÇÃO (após reboot como usuário ka):
+  Ativar home environment: guix home reconfigure /caminho/para/home-config.scm
+  Atualizar sistema:       guix pull && guix system reconfigure /etc/config.scm
+  Atualizar home:          guix home reconfigure ~/.guix-home/config.scm
+  Buscar pacotes:          guix search <termo>
+  Instalar pacote:         guix install <pacote>
+  Remover pacote:          guix remove <pacote>
+  Coleta de lixo:          guix gc
+  Rollback do sistema:     guix system rollback
+  Rollback do home:        guix home rollback
+
+NOTAS:
+  - O WiFi Intel (AC 9462) precisa do linux-firmware (nonguix)
+  - O microcode Intel é carregado via microcode-initrd
+  - A tela integrada é eDP-1
+  - O SSD SATA (sda1) é LUKS — use o script toggle-ssd.sh para montar
+  - As configs de Sway e Waybar originais do Alpine foram replicadas
